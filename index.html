@@ -107,14 +107,30 @@
             <!-- ---------- Timetable ---------- -->
             <section class="panel tab-panel is-hidden" id="panel-timetable" role="tabpanel" aria-label="Scheduled timetable">
                 <div class="toolbar">
-                    <label class="field">
-                        <span>From</span>
-                        <select id="originSelect"></select>
-                    </label>
-                    <label class="field">
-                        <span>To</span>
-                        <select id="destSelect"></select>
-                    </label>
+                    <div class="field">
+                        <span id="originFieldLabel">From</span>
+                        <div class="station-picker">
+                            <input type="search" id="originSearch" class="station-search"
+                                   placeholder="Search stations…" autocomplete="off" spellcheck="false"
+                                   role="combobox" aria-expanded="false" aria-controls="originResults"
+                                   aria-autocomplete="list" aria-labelledby="originFieldLabel">
+                            <ul id="originResults" class="station-results" role="listbox"
+                                aria-label="Origin matches" hidden></ul>
+                            <select id="originSelect" aria-hidden="true" tabindex="-1"></select>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <span id="destFieldLabel">To</span>
+                        <div class="station-picker">
+                            <input type="search" id="destSearch" class="station-search"
+                                   placeholder="Search destinations…" autocomplete="off" spellcheck="false"
+                                   role="combobox" aria-expanded="false" aria-controls="destResults"
+                                   aria-autocomplete="list" aria-labelledby="destFieldLabel">
+                            <ul id="destResults" class="station-results" role="listbox"
+                                aria-label="Destination matches" hidden></ul>
+                            <select id="destSelect" aria-hidden="true" tabindex="-1"></select>
+                        </div>
+                    </div>
                     <label class="field">
                         <span>Date</span>
                         <input type="date" id="dateInput">

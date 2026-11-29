@@ -652,145 +652,211 @@ function populateStations() {
 
     stationSelect.value = state.station;
     originSelect.value = state.trip.origin;
+    syncStationCombos();
 }
 
-/* ---------- Station search ----------
-   The native <select> stays the single source of truth for the chosen station
-   (and stays in the DOM, hidden), so every existing code path that reads
-   stationSelect.value keeps working. The visible control is this filtered list,
-   which matches on station name, platform code, id or area — far easier than
-   the native picker's letter-jump on a phone. */
+/* ---------- Station search (combobox) ----------
+   Each picker keeps its native <select> as the single source of truth (in the
+   DOM, hidden), so every code path that reads stationSelect / originSelect /
+   destSelect.value is unchanged. The visible control is a filtered list that
+   matches on station name, platform code, id or area — far easier than the
+   native picker's letter-jump on a phone. */
 function stationSearchKey(text) {
     return String(text == null ? '' : text).toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 
-function matchStations(query) {
-    const ids = Object.keys(STATIONS);
+/* Searchable ids, alphabetical. Matching ignores punctuation and case and looks
+   anywhere in the text, so "lenfant" finds L'Enfant Plaza and "c09" finds
+   Crystal City. */
+function matchStationIds(ids, query) {
     const needle = stationSearchKey(query);
     const byName = function (a, b) { return STATIONS[a].name.localeCompare(STATIONS[b].name); };
-    if (!needle) return ids.sort(byName);
-    return ids.filter(function (id) {
+    const sorted = ids.slice().sort(byName);
+    if (!needle) return sorted;
+    return sorted.filter(function (id) {
         return stationSearchKey(STATIONS[id].name).indexOf(needle) !== -1 ||
                stationSearchKey(primaryCode(id)).indexOf(needle) !== -1 ||
                stationSearchKey(id).indexOf(needle) !== -1 ||
                stationSearchKey(STATIONS[id].area).indexOf(needle) !== -1;
-    }).sort(byName);
-}
-
-let stationActiveIndex = -1;
-
-function closeStationResults() {
-    stationResults.hidden = true;
-    stationResults.innerHTML = '';
-    stationActiveIndex = -1;
-    stationSearch.setAttribute('aria-expanded', 'false');
-    stationSearch.removeAttribute('aria-activedescendant');
-}
-
-function highlightStationResult(index) {
-    const items = stationResults.querySelectorAll('.station-result');
-    Array.prototype.forEach.call(items, function (el, i) {
-        el.classList.toggle('is-active', i === index);
     });
-    if (!items[index]) return;
-    stationActiveIndex = index;
-    stationSearch.setAttribute('aria-activedescendant', items[index].id);
-    if (items[index].scrollIntoView) items[index].scrollIntoView({ block: 'nearest' });
 }
 
-function renderStationResults(query) {
-    const matches = matchStations(query).slice(0, 100);
-    stationActiveIndex = -1;
+/* Destination label: the station plus the lines that serve it from this origin. */
+function destOptionLabel(originId, id) {
+    if (!STATIONS[id]) return '';
+    const lines = sharedLines(originId, id);
+    return STATIONS[id].name + (lines.length ? ' [' + lines.join('/') + ']' : '');
+}
 
-    if (!matches.length) {
-        stationResults.innerHTML = '<li class="station-empty">No station matches "' +
-            escapeHtml(String(query || '').slice(0, 40)) + '".</li>';
-    } else {
-        stationResults.innerHTML = matches.map(function (id, i) {
-            const current = id === state.station;
-            return '<li class="station-result' + (current ? ' is-current' : '') +
-                   '" role="option" id="station-opt-' + i + '" data-station="' + id + '"' +
-                   ' aria-selected="' + (current ? 'true' : 'false') + '">' +
-                   '<span class="sr-name">' + escapeHtml(STATIONS[id].name) + '</span>' +
-                   '<span class="sr-meta">' + escapeHtml(primaryCode(id)) + ' · ' +
-                     escapeHtml(STATIONS[id].area) + '</span>' +
-                   '</li>';
-        }).join('');
+function createStationCombo(config) {
+    const search = config.search;
+    const results = config.results;
+    const select = config.select;
+    let activeIndex = -1;
+
+    function close() {
+        results.hidden = true;
+        results.innerHTML = '';
+        activeIndex = -1;
+        search.setAttribute('aria-expanded', 'false');
+        search.removeAttribute('aria-activedescendant');
     }
 
-    stationResults.hidden = false;
-    stationSearch.setAttribute('aria-expanded', 'true');
-}
-
-function syncStationSearch() {
-    stationSearch.value = stationOptionLabel(state.station);
-}
-
-function chooseStation(id) {
-    if (!STATIONS[id]) return;
-    if (stationSelect.value !== id) {
-        stationSelect.value = id;
-        stationSelect.dispatchEvent(new Event('change'));  // existing handler finishes the job
-    } else {
-        syncStationSearch();
+    /* Put the current selection back in the text box (after a pick, Escape or a
+       blur). Tolerates an empty/unknown id. */
+    function sync() {
+        const id = select.value || (config.current ? config.current() : '');
+        search.value = (id && STATIONS[id]) ? config.label(id) : '';
     }
-    closeStationResults();
-}
 
-stationSearch.addEventListener('focus', function () {
-    stationSearch.select();          // typing replaces the current name
-    renderStationResults('');
-});
-
-stationSearch.addEventListener('input', function () {
-    renderStationResults(stationSearch.value);
-});
-
-stationSearch.addEventListener('keydown', function (event) {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        if (stationResults.hidden) renderStationResults(stationSearch.value);
-        const items = stationResults.querySelectorAll('.station-result');
-        if (!items.length) return;
-        event.preventDefault();
-        let next = stationActiveIndex + (event.key === 'ArrowDown' ? 1 : -1);
-        if (next < 0) next = items.length - 1;
-        if (next >= items.length) next = 0;
-        highlightStationResult(next);
-        return;
+    function highlight(index) {
+        const items = results.querySelectorAll('.station-result');
+        Array.prototype.forEach.call(items, function (el, i) {
+            el.classList.toggle('is-active', i === index);
+        });
+        if (!items[index]) return;
+        activeIndex = index;
+        search.setAttribute('aria-activedescendant', items[index].id);
+        if (items[index].scrollIntoView) items[index].scrollIntoView({ block: 'nearest' });
     }
-    if (event.key === 'Enter') {
-        const items = stationResults.querySelectorAll('.station-result');
-        const pick = items[stationActiveIndex >= 0 ? stationActiveIndex : 0];
-        if (pick) {
+
+    function render(query) {
+        const matches = matchStationIds(config.candidates(), query).slice(0, 100);
+        activeIndex = -1;
+
+        if (!matches.length) {
+            results.innerHTML = '<li class="station-empty">No station matches "' +
+                escapeHtml(String(query || '').slice(0, 40)) + '".</li>';
+        } else {
+            const currentId = select.value;
+            results.innerHTML = matches.map(function (id, i) {
+                const current = id === currentId;
+                return '<li class="station-result' + (current ? ' is-current' : '') +
+                       '" role="option" id="' + config.idPrefix + '-opt-' + i +
+                       '" data-station="' + id + '" aria-selected="' + (current ? 'true' : 'false') + '">' +
+                       '<span class="sr-name">' + escapeHtml(config.label(id)) + '</span>' +
+                       '<span class="sr-meta">' + escapeHtml(config.meta(id)) + '</span>' +
+                       '</li>';
+            }).join('');
+        }
+
+        results.hidden = false;
+        search.setAttribute('aria-expanded', 'true');
+    }
+
+    function choose(id) {
+        if (!STATIONS[id]) return;
+        if (select.value !== id) {
+            select.value = id;
+            select.dispatchEvent(new Event('change'));   // the existing handler does the rest
+        }
+        sync();
+        close();
+    }
+
+    search.addEventListener('focus', function () {
+        search.select();          // typing replaces the current name
+        render('');
+    });
+
+    search.addEventListener('input', function () {
+        render(search.value);
+    });
+
+    search.addEventListener('keydown', function (event) {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            if (results.hidden) render(search.value);
+            const items = results.querySelectorAll('.station-result');
+            if (!items.length) return;
             event.preventDefault();
-            chooseStation(pick.dataset.station);
+            let next = activeIndex + (event.key === 'ArrowDown' ? 1 : -1);
+            if (next < 0) next = items.length - 1;
+            if (next >= items.length) next = 0;
+            highlight(next);
+            return;
         }
-        return;
-    }
-    if (event.key === 'Escape') {
-        syncStationSearch();
-        closeStationResults();
-    }
+        if (event.key === 'Enter') {
+            const items = results.querySelectorAll('.station-result');
+            const pick = items[activeIndex >= 0 ? activeIndex : 0];
+            if (pick) {
+                event.preventDefault();
+                choose(pick.dataset.station);
+            }
+            return;
+        }
+        if (event.key === 'Escape') {
+            sync();
+            close();
+        }
+    });
+
+    /* mousedown rather than click: preventDefault keeps focus in the input so
+       the blur handler cannot close the list before the choice registers. This
+       also fires for touch taps on phones. */
+    results.addEventListener('mousedown', function (event) {
+        const item = event.target.closest ? event.target.closest('.station-result') : null;
+        if (!item) return;
+        event.preventDefault();
+        choose(item.dataset.station);
+    });
+
+    search.addEventListener('blur', function () {
+        window.setTimeout(function () {
+            if (document.activeElement !== search) {
+                sync();
+                close();
+            }
+        }, 120);
+    });
+
+    return { sync: sync, close: close };
+}
+
+const stationCombo = createStationCombo({
+    search: document.getElementById('stationSearch'),
+    results: document.getElementById('stationResults'),
+    select: stationSelect,
+    idPrefix: 'station',
+    candidates: function () { return Object.keys(STATIONS); },
+    label: function (id) { return STATIONS[id] ? stationOptionLabel(id) : ''; },
+    meta: function (id) { return primaryCode(id) + ' · ' + STATIONS[id].area; },
+    current: function () { return state.station; }
 });
 
-/* mousedown rather than click: preventDefault keeps focus in the input so the
-   blur handler cannot close the list before the choice registers. This also
-   fires for touch taps on phones. */
-stationResults.addEventListener('mousedown', function (event) {
-    const item = event.target.closest ? event.target.closest('.station-result') : null;
-    if (!item) return;
-    event.preventDefault();
-    chooseStation(item.dataset.station);
+const originCombo = createStationCombo({
+    search: document.getElementById('originSearch'),
+    results: document.getElementById('originResults'),
+    select: originSelect,
+    idPrefix: 'origin',
+    candidates: function () { return Object.keys(STATIONS); },
+    label: function (id) { return STATIONS[id] ? stationOptionLabel(id) : ''; },
+    meta: function (id) { return primaryCode(id) + ' · ' + STATIONS[id].area; },
+    current: function () { return state.trip.origin; }
 });
 
-stationSearch.addEventListener('blur', function () {
-    window.setTimeout(function () {
-        if (document.activeElement !== stationSearch) {
-            syncStationSearch();
-            closeStationResults();
-        }
-    }, 120);
+const destCombo = createStationCombo({
+    search: document.getElementById('destSearch'),
+    results: document.getElementById('destResults'),
+    select: destSelect,
+    idPrefix: 'dest',
+    /* Only stations reachable from the chosen origin without a transfer. */
+    candidates: function () {
+        const origin = originSelect.value || state.trip.origin;
+        return Object.keys(STATIONS).filter(function (id) { return sharedLines(origin, id).length > 0; });
+    },
+    label: function (id) { return destOptionLabel(originSelect.value || state.trip.origin, id); },
+    meta: function (id) {
+        const lines = sharedLines(originSelect.value || state.trip.origin, id);
+        return lines.length ? 'via ' + lines.join('/') : '';
+    },
+    current: function () { return state.trip.dest; }
 });
+
+function syncStationCombos() {
+    stationCombo.sync();
+    originCombo.sync();
+    destCombo.sync();
+}
 
 /* Destinations reachable without a transfer, from the selected origin. */
 function populateDestinations() {
@@ -819,6 +885,7 @@ function populateDestinations() {
         state.trip.dest = reachable[0] || '';
     }
     destSelect.value = state.trip.dest;
+    syncStationCombos();
 }
 
 function renderLineChips() {
@@ -1616,7 +1683,7 @@ stationSelect.addEventListener('change', function () {
     state.destinationFilter = '';
     try { localStorage.setItem(STORAGE_STATION, state.station); } catch (err) { /* ignore */ }
     renderLineChips();
-    syncStationSearch();
+    syncStationCombos();
     fetchLive();
 });
 
@@ -1685,12 +1752,14 @@ function persistTrip() {
 originSelect.addEventListener('change', function () {
     state.trip.origin = originSelect.value;
     populateDestinations();
+    syncStationCombos();
     persistTrip();
     renderTimetable();
 });
 
 destSelect.addEventListener('change', function () {
     state.trip.dest = destSelect.value;
+    syncStationCombos();
     persistTrip();
     renderTimetable();
 });
@@ -1716,6 +1785,7 @@ swapBtn.addEventListener('click', function () {
     populateDestinations();
     destSelect.value = origin;
     state.trip.dest = origin;
+    syncStationCombos();
     persistTrip();
     renderTimetable();
 });
@@ -1781,7 +1851,7 @@ function init() {
     stationSelect.value = state.station;
     originSelect.value = state.trip.origin;
     populateDestinations();
-    syncStationSearch();
+    syncStationCombos();
     destSelect.value = state.trip.dest;
 
     dateInput.value = state.trip.date;
