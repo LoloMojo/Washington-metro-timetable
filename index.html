@@ -59,10 +59,18 @@
             <!-- ---------- Live board ---------- -->
             <section class="panel tab-panel" id="panel-live" role="tabpanel" aria-label="Live board">
                 <div class="toolbar">
-                    <label class="field">
-                        <span>Station</span>
-                        <select id="stationSelect"></select>
-                    </label>
+                    <div class="field">
+                        <span id="stationFieldLabel">Station</span>
+                        <div class="station-picker">
+                            <input type="search" id="stationSearch" class="station-search"
+                                   placeholder="Search stations…" autocomplete="off" spellcheck="false"
+                                   role="combobox" aria-expanded="false" aria-controls="stationResults"
+                                   aria-autocomplete="list" aria-labelledby="stationFieldLabel">
+                            <ul id="stationResults" class="station-results" role="listbox"
+                                aria-label="Station matches" hidden></ul>
+                            <select id="stationSelect" aria-hidden="true" tabindex="-1"></select>
+                        </div>
+                    </div>
                     <label class="field">
                         <span>Direction</span>
                         <select id="directionSelect">
@@ -261,6 +269,32 @@
         </main>
 
         <footer class="app-footer">
+            <section class="source-legend" aria-labelledby="legendTitle">
+                <h2 id="legendTitle">Live board status — what the badge means</h2>
+                <ul>
+                    <li>
+                        <span class="badge" data-source="live">live · WMATA</span>
+                        <span>Live predictions from WMATA's <code>StationPrediction</code> API, using
+                            your saved key. The most accurate source — the board re-reads it every
+                            20&nbsp;s.</span>
+                    </li>
+                    <li>
+                        <span class="badge" data-source="metropulse">keyless · MetroPulse</span>
+                        <span>WMATA's public MetroPulse feed, tried automatically when the API key is
+                            rejected or the WMATA call fails. Needs no key.</span>
+                    </li>
+                    <li>
+                        <span class="badge" data-source="sim">offline model</span>
+                        <span>No live feed was reachable, so the board is estimating trains from the
+                            built-in schedule model. Treat the times as indicative.</span>
+                    </li>
+                    <li>
+                        <span class="badge" data-source="idle">idle</span>
+                        <span>Nothing fetched yet — the board is paused because another tab is open,
+                            or the page has only just loaded.</span>
+                    </li>
+                </ul>
+            </section>
             <p>
                 Data: <a href="https://developer.wmata.com/" target="_blank" rel="noopener">WMATA Developer API</a>
                 · <a href="https://metropulse.wmata.com/rail" target="_blank" rel="noopener">MetroPulse</a>
