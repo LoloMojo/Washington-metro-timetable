@@ -201,6 +201,7 @@ code {
 /* ---------- Inputs ---------- */
 input[type="text"],
 input[type="password"],
+input[type="search"],
 input[type="date"],
 input[type="time"],
 select {
@@ -1076,6 +1077,127 @@ summary:focus-visible {
     }
 }
 
+/* ---------- Station search (combobox) ---------- */
+.station-picker {
+    position: relative;
+}
 
+.station-search {
+    min-width: 190px;
+}
 
+/* The native <select> is kept as the single source of truth for the chosen
+   station (every existing code path reads it), but the visible control is the
+   search box above it. */
+#stationSelect {
+    display: none;
+}
 
+.station-results {
+    position: absolute;
+    z-index: 40;
+    top: calc(100% + 4px);
+    left: 0;
+    min-width: 260px;
+    max-height: 320px;
+    overflow-y: auto;
+    margin: 0;
+    padding: 0.3rem;
+    list-style: none;
+    background: #0d2230;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.95);
+}
+
+.station-results[hidden] {
+    display: none;
+}
+
+.station-result {
+    display: flex;
+    flex-direction: column;
+    gap: 0.08rem;
+    padding: 0.5rem 0.6rem;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+.station-result:hover,
+.station-result.is-active {
+    background: rgba(255, 255, 255, 0.10);
+}
+
+.station-result.is-current .sr-name {
+    color: #8df0c4;
+}
+
+.sr-name {
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.sr-meta {
+    font-size: 0.64rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.station-empty {
+    padding: 0.55rem 0.6rem;
+    font-size: 0.76rem;
+    color: var(--muted);
+}
+
+/* ---------- Live board status legend ---------- */
+.source-legend {
+    max-width: 700px;
+    margin: 0 auto 0.9rem;
+    text-align: left;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    padding: 0.8rem 0.95rem;
+}
+
+.source-legend h2 {
+    margin: 0 0 0.6rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.source-legend ul {
+    display: grid;
+    gap: 0.55rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.source-legend li {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.7rem;
+    align-items: baseline;
+    font-size: 0.72rem;
+    line-height: 1.55;
+}
+
+.source-legend .badge {
+    justify-self: start;
+}
+
+.source-legend code {
+    font-size: 0.72rem;
+}
+
+@media (max-width: 640px) {
+    .source-legend li {
+        grid-template-columns: 1fr;
+        gap: 0.25rem;
+    }
+}
