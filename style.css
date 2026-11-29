@@ -1086,10 +1086,12 @@ summary:focus-visible {
     min-width: 190px;
 }
 
-/* The native <select> is kept as the single source of truth for the chosen
-   station (every existing code path reads it), but the visible control is the
-   search box above it. */
-#stationSelect {
+/* The native <select>s are kept as the single source of truth for the chosen
+   station (every existing code path reads them), but the visible control is
+   the search box above each one. */
+#stationSelect,
+#originSelect,
+#destSelect {
     display: none;
 }
 
